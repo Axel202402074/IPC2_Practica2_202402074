@@ -3,11 +3,11 @@ class Paciente:
         self.nombre = nombre
         self.edad = edad
         self.especialidad = especialidad
-        self.tiempo_atencion = self.calcular_tiempo()
-        self.tiempo_espera = 0  # Inicialmente 0, se actualizará en la cola
+        self.tiempo_atencion = self.calcular_tiempo()  # tiempo según especialidad
+        self.tiempo_espera = 0  # se actualizará en la cola
 
     def calcular_tiempo(self):
-        #TIEMPOS POR ESPECIALIDAD
+        # tiempos de atención según especialidad
         tiempos = {
             "Medicina General": 10,
             "Pediatría": 15,
@@ -15,4 +15,4 @@ class Paciente:
             "Dermatología": 25
         }
         return tiempos.get(self.especialidad, 10)
-    
+

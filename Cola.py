@@ -1,5 +1,5 @@
 from graphviz import Digraph
-
+from Paciente import Paciente
 
 class Nodo:
     def __init__(self, paciente):
@@ -12,7 +12,8 @@ class Cola:
         self.final = None
         self.tamaño = 0
 
-    def push(self, paciente):
+    def push(self, paciente: Paciente):
+        """Encola un paciente al final y actualiza tiempos de espera"""
         nuevo = Nodo(paciente)
         if self.final:
             self.final.siguiente = nuevo
@@ -20,62 +21,79 @@ class Cola:
         if not self.frente:
             self.frente = nuevo
         self.tamaño += 1
+        # Actualizar los tiempos de espera de todos en la cola
+        self._actualizar_tiempos()
 
     def pop(self):
+        """Desencola al paciente del frente (FIFO)"""
         if self.frente:
             paciente = self.frente.paciente
             self.frente = self.frente.siguiente
             if not self.frente:
                 self.final = None
             self.tamaño -= 1
+            # Actualizar tiempos de los que siguen en cola
+            self._actualizar_tiempos()
             return paciente
         return None
 
     def esta_vacia(self):
         return self.tamaño == 0
 
-    def calcular_tiempo_total(self):
+    def _actualizar_tiempos(self):
+        """Recorre la cola y actualiza el tiempo de espera de cada paciente"""
         actual = self.frente
-        tiempo = 0
-        resultado = ""  
+        tiempo_acumulado = 0
         while actual:
-            tiempo += actual.paciente.tiempo_atencion
-            resultado += f"Paciente: {actual.paciente.nombre}, Tiempo total estimado: {tiempo} min\n"
+            actual.paciente.tiempo_espera = tiempo_acumulado
+            tiempo_acumulado += actual.paciente.tiempo_atencion
+            actual = actual.siguiente
+
+    def calcular_tiempo_total(self):
+        """Devuelve el estado de la cola con tiempos acumulados"""
+        actual = self.frente
+        resultado = ""
+        while actual:
+            paciente = actual.paciente
+            tiempo_total = paciente.tiempo_espera + paciente.tiempo_atencion
+            resultado += (f"Paciente: {paciente.nombre}, "
+                        f"Especialidad: {paciente.especialidad}, "
+                        f"Espera: {paciente.tiempo_espera} min, "
+                        f"Atención: {paciente.tiempo_atencion} min, "
+                        f"Total: {tiempo_total} min\n")
             actual = actual.siguiente
         return resultado if resultado else "No hay pacientes en la cola."
 
-
-
-from graphviz import Digraph
-
-def graficar_cola(cola):
-    dot = Digraph(comment='Cola de Turnos Médicos')
-    dot.attr(rankdir='LR', label='Cola de Turnos Médicos', fontsize='20', labelloc='top')
-    dot.attr('node', shape='rectangle', style='filled')
-
+# ------------------ Graphviz ------------------
+def graficar_cola(cola: Cola):
+    """Genera un gráfico lineal simple de la cola con un nodo de inicio"""
+    dot = Digraph(comment="Cola de Turnos Médicos")
+    dot.attr(rankdir="LR", fontsize="14")  # de izquierda a derecha
+    
     if cola.esta_vacia():
-        dot.node('empty', 'Cola Vacía\n(frente = NULL)\n(final = NULL)', fillcolor='lightgray', shape='ellipse')
+        dot.node("vacia", "Cola Vacía", shape="ellipse", style="filled", fillcolor="lightgray")
     else:
+        # Nodo inicial
+        dot.node("inicio", "INICIO", shape="circle", style="filled", fillcolor="lightgreen")
+
         actual = cola.frente
         i = 0
+        anterior = "inicio"  # para conectar desde INICIO
         while actual:
-            paciente = actual.paciente
-            etiqueta = f"{paciente.nombre}\n{paciente.edad} años\n{paciente.especialidad}\nAtención: {paciente.tiempo_atencion} min"
-            color = 'lightgreen' if i == 0 else 'lightyellow'
-            dot.node(f'nodo_{i}', etiqueta, fillcolor=color)
-            if i == 0:
-                dot.node('frente_ptr', 'FRENTE', fillcolor='lightblue', shape='diamond')
-                dot.edge('frente_ptr', f'nodo_{i}', color='green', style='bold')
-            if actual.siguiente:
-                dot.edge(f'nodo_{i}', f'nodo_{i+1}', label='siguiente', color='blue')
-            else:
-                dot.node('final_ptr', 'FINAL', fillcolor='lightcoral', shape='diamond')
-                dot.edge('final_ptr', f'nodo_{i}', color='red', style='bold')
-                dot.node(f'null_{i}', 'NULL', fillcolor='gray', shape='circle')
-                dot.edge(f'nodo_{i}', f'null_{i}', label='siguiente', color='gray', style='dashed')
+            p = actual.paciente
+            etiqueta = (
+                f"{p.nombre}\n{p.especialidad}\n"
+                f"Espera: {p.tiempo_espera} min\n"
+                f"Atención: {p.tiempo_atencion} min\n"
+                f"Total: {p.tiempo_espera + p.tiempo_atencion} min"
+            )
+            dot.node(f"nodo_{i}", etiqueta, shape="box", style="filled", fillcolor="lightblue")
+            dot.edge(anterior, f"nodo_{i}")  # conectar con el anterior
+            anterior = f"nodo_{i}"
+            
             actual = actual.siguiente
             i += 1
-
+    
     archivo = "cola_turnos"
-    dot.render(archivo, format='png', cleanup=True)
+    dot.render(archivo, format="png", cleanup=True)
     return archivo + ".png"
